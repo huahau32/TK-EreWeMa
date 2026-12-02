@@ -1,4 +1,4 @@
-/* FastMoss / 郑和数据 二维码常驻 —— 保持 TikTok 扫码二维码一直展开 */
+/* FastMoss / 郑和数据 / Kalodata 二维码常驻 */
 (() => {
   if (window.__fmQrKeepLoaded) return;
   window.__fmQrKeepLoaded = true;
@@ -7,15 +7,20 @@
   let settings = { ...DEFAULT };
   let floatEl = null;
   let floatImgSrc = null;
+  let floatDragListeners = null;
   let observer = null;
   let scanTimer = null;
   let pendingScan = null;
   let lastScanAt = 0;
+  let kalodataProduct = '';
+  let kalodataTrigger = null;
+  let kalodataPopup = null;
 
   const FLOAT_ID = 'fm-qr-keep-float';
 
   /* ---------- 工具 ---------- */
   const isZhenghePage = () => /zhenghedata\.com/i.test(location.hostname);
+  const isKalodataSite = /(^|\.)kalodata\.com$/i.test(location.hostname);
 
   const getQrSrc = (img) => {
     if (!img) return '';
@@ -134,6 +139,8 @@
 
   const makeDraggable = (el) => {
     const head = el.querySelector('.fm-qr-keep-head');
+    floatDragListeners = new AbortController();
+    const options = { signal: floatDragListeners.signal };
     let sx = 0, sy = 0, ox = 0, oy = 0, dragging = false;
     head.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
@@ -145,7 +152,7 @@
       oy = r.top;
       el.classList.add('fm-qr-keep-dragging');
       e.preventDefault();
-    });
+    }, options);
     document.addEventListener('mousemove', (e) => {
       if (!dragging) return;
       let nx = ox + (e.clientX - sx);
@@ -156,11 +163,19 @@
       el.style.top = ny + 'px';
       el.style.right = 'auto';
       el.style.bottom = 'auto';
-    });
+    }, options);
     document.addEventListener('mouseup', () => {
       dragging = false;
       el.classList.remove('fm-qr-keep-dragging');
-    });
+    }, options);
+  };
+
+  const removeFloat = () => {
+    floatDragListeners?.abort();
+    floatDragListeners = null;
+    floatEl?.remove();
+    floatEl = null;
+    floatImgSrc = null;
   };
 
   const ensureFloat = (img) => {
@@ -189,11 +204,7 @@
     const clone = cloneQr(img);
     if (clone) holder.appendChild(clone);
     floatImgSrc = getQrSrc(img);
-    floatEl.querySelector('.fm-qr-keep-close').addEventListener('click', () => {
-      floatEl.remove();
-      floatEl = null;
-      floatImgSrc = null;
-    });
+    floatEl.querySelector('.fm-qr-keep-close').addEventListener('click', removeFloat);
     makeDraggable(floatEl);
   };
 
@@ -278,7 +289,12 @@
   const MAX_AUTO_ATTEMPTS = 5;
   const RE_TRIGGER_COOLDOWN = 1500; /* 弹窗被页面移除后，冷却后允许重新触发同一目标 */
 
-  const triggerOpen = (el) => {
+  const resetAutoOpen = () => {
+    autoOpenAttempts = 0;
+    autoOpenTarget = null;
+  };
+
+  const triggerOpen = (el, allowClick) => {
     const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
     const hasLayout = rect && rect.width > 0;
     const cx = hasLayout ? Math.round(rect.left + rect.width / 2) : Math.round(window.innerWidth / 2);
@@ -308,24 +324,70 @@
       if (ev) el.dispatchEvent(ev);
     });
     /* 弹窗型：点击 */
-    try { el.click(); } catch (e) { /* 忽略 */ }
+    if (allowClick) {
+      try { el.click(); } catch (e) { /* 忽略 */ }
+    }
   };
 
-  const tryAutoOpen = () => {
+  const tryAutoOpen = (target, allowClick) => {
     if (!settings.autoOpen) return;
-    /* 二维码已经在页面上（无论隐藏或显示，scan 会直接强制展开），重置尝试状态 */
-    if (findQrPopup() || findQrPopupByImage()) { autoOpenAttempts = 0; autoOpenTarget = null; return; }
-    if (autoOpenAttempts >= MAX_AUTO_ATTEMPTS) return;
-    /* 优先级：FastMoss QR 图标按钮 → 郑和数据小二维码图标 → 通用 title/aria 文字 */
-    const target = findQrTrigger() || findZhengheQrIcon() || findAutoOpenTarget();
+    if (!target || autoOpenAttempts >= MAX_AUTO_ATTEMPTS) return;
     /* 同一目标触发后有冷却，防止反复触发造成弹窗闪烁；
        弹窗被页面移除（如郑和数据离开热区会删 DOM）时，冷却结束后可重新触发 */
-    if (!target) return;
     if (target === autoOpenTarget && Date.now() - lastTriggerAt < RE_TRIGGER_COOLDOWN) return;
     autoOpenTarget = target;
     lastTriggerAt = Date.now();
     autoOpenAttempts++;
-    triggerOpen(target);
+    triggerOpen(target, allowClick);
+  };
+
+  /* Kalodata 商品链接旁的独立扫码图标。只悬停图标，商品链接保持可手动点击。 */
+  const findKalodataQrTrigger = (productId) => {
+    const links = document.querySelectorAll('a[href^="https://www.tiktok.com/"], a[href^="https://shop.tiktok.com/"]');
+    for (const link of links) {
+      if (link.pathname.split('/').at(-1) !== productId) continue;
+      const toolbar = link.closest('div.border-kds-accent-border');
+      const trigger = toolbar?.querySelector(':scope > span.border-l.cursor-pointer');
+      if (trigger?.getClientRects().length) return trigger;
+    }
+    return null;
+  };
+
+  const keepKalodataPopupOpen = (node) => {
+    if (node === kalodataPopup) return;
+    kalodataPopup?.removeAttribute('data-fm-qr-kalodata');
+    kalodataPopup = node;
+    kalodataPopup?.setAttribute('data-fm-qr-kalodata', '');
+  };
+
+  const scanKalodata = () => {
+    const params = new URLSearchParams(location.search);
+    const id = /^\/product\/detail\/?$/.test(location.pathname) ? params.get('id') : null;
+    const product = id ? `${id}:${params.get('region') || ''}` : '';
+    const trigger = id ? findKalodataQrTrigger(id) : null;
+    if (product !== kalodataProduct || trigger !== kalodataTrigger) {
+      kalodataProduct = product;
+      kalodataTrigger = trigger;
+      keepKalodataPopupOpen(null);
+      removeFloat();
+      resetAutoOpen();
+    }
+    if (!trigger) return;
+
+    // Ant Design 用 aria-describedby 把触发器与弹窗关联，关闭时会移除该属性。
+    const popupId = trigger.getAttribute('aria-describedby');
+    const tooltip = popupId ? document.getElementById(popupId) : null;
+    const node = tooltip?.closest('.ant-popover') || kalodataPopup;
+    const canvas = node?.isConnected ? node.querySelector('.ant-qrcode canvas') : null;
+    if (!canvas) {
+      keepKalodataPopupOpen(null);
+      tryAutoOpen(trigger, false);
+      return;
+    }
+
+    resetAutoOpen();
+    if (settings.forceShow) keepKalodataPopupOpen(node);
+    if (settings.float) ensureFloat(canvas);
   };
 
   /* ---------- 主扫描逻辑 ---------- */
@@ -334,6 +396,10 @@
     const now = Date.now();
     if (now - lastScanAt < 300) return;
     lastScanAt = now;
+    if (isKalodataSite) {
+      scanKalodata();
+      return;
+    }
     let found = findQrPopup() || findQrPopupByImage();
     let zhengheFallback = false;
     if (!found && isZhenghePage()) {
@@ -345,13 +411,14 @@
     if (found) {
       if (settings.forceShow) applyForceShow(found.node);
       if (settings.float) ensureFloat(found.img);
-      if (zhengheFallback && settings.autoOpen) {
-        /* 仍尝试触发页面大弹窗；若触发成功，下一轮 scan 会用大图更新悬浮窗 */
-        tryAutoOpen();
+      if (!zhengheFallback) {
+        if (settings.autoOpen) resetAutoOpen();
+        return;
       }
-    } else if (settings.autoOpen) {
-      /* 页面上还没有二维码 → 自动触发打开（免鼠标） */
-      tryAutoOpen();
+    }
+    if (settings.autoOpen) {
+      /* 优先打开网站的大二维码弹窗，郑和数据的小图仍可用于悬浮窗。 */
+      tryAutoOpen(findQrTrigger() || findZhengheQrIcon() || findAutoOpenTarget(), true);
     }
   };
 
@@ -370,7 +437,7 @@
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'style', 'hidden']
+      attributeFilter: ['class', 'style', 'hidden', 'aria-describedby']
     });
     scan();
     if (!scanTimer) scanTimer = setInterval(scan, 1200);
@@ -385,10 +452,10 @@
       n.removeAttribute('data-fm-qr-force');
       n.style.removeProperty('display');
     });
-    if (floatEl) {
-      floatEl.remove();
-      floatEl = null;
-      floatImgSrc = null;
+    removeFloat();
+    if (isKalodataSite) {
+      keepKalodataPopupOpen(null);
+      resetAutoOpen();
     }
   };
 
@@ -397,11 +464,8 @@
       cleanup();
       return;
     }
-    if (!settings.float && floatEl) {
-      floatEl.remove();
-      floatEl = null;
-      floatImgSrc = null;
-    }
+    if (!settings.float) removeFloat();
+    if (isKalodataSite && !settings.forceShow) keepKalodataPopupOpen(null);
     startWatcher();
     scan();
   };

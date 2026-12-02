@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
   "name": "TikTok 二维码常驻",
-  "version": "1.4.0",
-  "description": "让 FastMoss、郑和数据等 TikTok 选品平台的商品页 TikTok 扫码二维码自动弹出、一直保持展开，不会自动关闭，并支持悬浮置顶、跟随滚动，方便随时用手机扫描。",
+  "version": "1.5.1",
+  "description": "让 FastMoss、郑和数据和 Kalodata 商品页的 TikTok 二维码自动弹出、保持展开，并在可拖动的悬浮窗口中显示，方便用手机扫描。",
   "permissions": ["storage"],
   "content_scripts": [
     {
-      "matches": ["*://*.fastmoss.com/*", "*://*.zhenghedata.com/*"],
+      "matches": ["*://*.fastmoss.com/*", "*://*.zhenghedata.com/*", "*://*.kalodata.com/*"],
       "js": ["content.js"],
       "css": ["content.css"],
       "run_at": "document_idle"

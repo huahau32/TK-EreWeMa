@@ -1,11 +1,17 @@
 /* 强制展开的二维码弹窗 */
 .fm-qr-force-show,
-[data-fm-qr-force] {
+[data-fm-qr-force],
+[data-fm-qr-kalodata] {
   visibility: visible !important;
   opacity: 1 !important;
   transform: none !important;
   pointer-events: auto !important;
   z-index: 999999 !important;
+}
+
+/* Kalodata 的 Ant Design 弹窗关闭时会切换为 display: none。 */
+[data-fm-qr-kalodata] {
+  display: block !important;
 }
 
 /* 悬浮二维码窗口 */
