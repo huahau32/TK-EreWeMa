@@ -1,5 +1,7 @@
 # TikTok 二维码常驻（Chrome 插件，支持 FastMoss / 郑和数据 / Kalodata）
 
+当前版本 **1.5.1**。[下载最新安装包](https://github.com/huahau32/TK-EreWeMa/releases/latest)
+
 让 **FastMoss（fastmoss.com）**、**郑和数据（zhenghedata.com）**和 **Kalodata（kalodata.com）** 商品详情页的 TikTok 二维码**自动弹出并保持展开**：
 - 打开商品页**不用碰鼠标**，二维码自动弹出来；
 - 不会因为鼠标移开、页面切换而自动关闭；
