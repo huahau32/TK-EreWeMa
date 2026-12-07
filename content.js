@@ -5,6 +5,8 @@
 
   const DEFAULT = { enabled: true, forceShow: true, float: true, autoOpen: true };
   let settings = { ...DEFAULT };
+  let license = null;
+  let licenseRequest = 0;
   let floatEl = null;
   let floatImgSrc = null;
   let floatDragListeners = null;
@@ -15,8 +17,11 @@
   let kalodataProduct = '';
   let kalodataTrigger = null;
   let kalodataPopup = null;
+  const forcedNodes = new Map();
 
   const FLOAT_ID = 'fm-qr-keep-float';
+  const hasLicense = () => license?.status === 'active' &&
+    (license.expiresAt === 0 || Date.now() < license.expiresAt);
 
   /* ---------- 工具 ---------- */
   const isZhenghePage = () => /zhenghedata\.com/i.test(location.hostname);
@@ -94,22 +99,33 @@
   };
 
   /* ---------- 强制保持展开 ---------- */
+  const forceVisibility = (node, display) => {
+    if (!forcedNodes.has(node)) {
+      forcedNodes.set(node, null);
+      node.setAttribute('data-fm-qr-force', '1');
+    }
+    if (display) {
+      const previous = {
+        display: node.style.getPropertyValue('display'),
+        priority: node.style.getPropertyPriority('display'),
+        override: display
+      };
+      forcedNodes.set(node, previous);
+      node.style.setProperty('display', display, 'important');
+    }
+  };
+
   const applyForceShow = (node) => {
     if (!node) return;
-    node.classList.add('fm-qr-force-show');
-    node.setAttribute('data-fm-qr-force', '1');
-    const cs = getComputedStyle(node);
-    if (cs.display === 'none' || cs.display === 'contents') {
-      node.style.setProperty('display', 'flex', 'important');
-    }
+    const { display } = getComputedStyle(node);
+    forceVisibility(node, display === 'none' || display === 'contents' ? 'flex' : null);
     /* 若父链上存在被隐藏的容器，一并解除（限深度，避免影响整页） */
     let p = node.parentElement;
     let depth = 0;
     while (p && p !== document.body && depth < 6) {
       const pcs = getComputedStyle(p);
       if (pcs.display === 'none') {
-        p.classList.add('fm-qr-force-show');
-        p.style.setProperty('display', 'block', 'important');
+        forceVisibility(p, 'block');
       }
       depth++;
       p = p.parentElement;
@@ -392,6 +408,10 @@
 
   /* ---------- 主扫描逻辑 ---------- */
   const scan = () => {
+    if (!hasLicense()) {
+      cleanup();
+      return;
+    }
     if (!settings.enabled) return;
     const now = Date.now();
     if (now - lastScanAt < 300) return;
@@ -447,20 +467,21 @@
     if (observer) { observer.disconnect(); observer = null; }
     if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
     if (pendingScan) { clearTimeout(pendingScan); pendingScan = null; }
-    document.querySelectorAll('[data-fm-qr-force]').forEach((n) => {
-      n.classList.remove('fm-qr-force-show');
-      n.removeAttribute('data-fm-qr-force');
-      n.style.removeProperty('display');
-    });
-    removeFloat();
-    if (isKalodataSite) {
-      keepKalodataPopupOpen(null);
-      resetAutoOpen();
+    for (const [node, previous] of forcedNodes) {
+      node.removeAttribute('data-fm-qr-force');
+      if (previous && node.style.getPropertyValue('display') === previous.override && node.style.getPropertyPriority('display') === 'important') {
+        node.style.setProperty('display', previous.display, previous.priority);
+      }
     }
+    forcedNodes.clear();
+    removeFloat();
+    if (isKalodataSite) keepKalodataPopupOpen(null);
+    resetAutoOpen();
+    lastScanAt = 0;
   };
 
   const apply = () => {
-    if (!settings.enabled) {
+    if (!settings.enabled || !hasLicense()) {
       cleanup();
       return;
     }
@@ -470,6 +491,21 @@
     scan();
   };
 
+  const refreshLicense = async () => {
+    const request = ++licenseRequest;
+    license = null;
+    cleanup();
+    let result;
+    try {
+      result = await chrome.runtime.sendMessage({ type: 'fmQrLicenseStatus' });
+    } catch {
+      return;
+    }
+    if (request !== licenseRequest) return;
+    license = result;
+    apply();
+  };
+
   /* ---------- 设置读写 ---------- */
   chrome.storage.local.get('fmQrKeep', (res) => {
     settings = Object.assign({}, DEFAULT, (res && res.fmQrKeep) || {});
@@ -477,9 +513,12 @@
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.fmQrKeep) {
+    if (area !== 'local') return;
+    if (changes.fmQrLicense) void refreshLicense();
+    if (changes.fmQrKeep) {
       settings = Object.assign({}, DEFAULT, changes.fmQrKeep.newValue || {});
       apply();
     }
   });
+  void refreshLicense();
 })();

@@ -1,6 +1,6 @@
 # TikTok 二维码常驻（Chrome 插件，支持 FastMoss / 郑和数据 / Kalodata）
 
-当前版本 **1.5.1**。[下载最新安装包](https://github.com/huahau32/TK-EreWeMa/releases/latest)
+当前源码版本 **1.6.0**。[查看已发布的安装包](https://github.com/huahau32/TK-EreWeMa/releases/latest)
 
 让 **FastMoss（fastmoss.com）**、**郑和数据（zhenghedata.com）**和 **Kalodata（kalodata.com）** 商品详情页的 TikTok 二维码**自动弹出并保持展开**：
 - 打开商品页**不用碰鼠标**，二维码自动弹出来；
@@ -25,7 +25,13 @@
 4. 点击页面左上角出现的「加载已解压的扩展程序」（Load unpacked）。
 5. 选择第 1 步解压出的扩展文件夹（要选到里面直接能看到 `manifest.json` 的那一层）。
 6. 加载成功后，Chrome 工具栏会出现一个二维码图标，安装完成。
-7. 打开 FastMoss、郑和数据或 Kalodata 的商品详情页，**刷新一次页面**，二维码自动弹出，右下角出现悬浮窗。
+7. 点击工具栏的扩展图标，粘贴卡密并点「激活」。激活后打开商品详情页，首次安装后刷新已打开的页面。
+
+## 卡密
+
+扩展在 Chrome 本地验证卡密签名。卡密可长期有效或在指定天数后到期。升级到 1.6.0 后，已有的扩展设置会在激活后恢复使用。离线卡密可以在多个浏览器使用，签发后无法单独撤销。
+
+请向发卡方获取本扩展专用的卡密。
 
 ## 使用方法
 
@@ -39,6 +45,7 @@
 ```
 fastmoss-qr-keep/
 ├── manifest.json   # 插件清单（Manifest V3，仅请求 storage 权限）
+├── license-worker.js # 验证并保存已激活的卡密
 ├── content.js      # 页面脚本：定位二维码、模拟触发、强制展开、悬浮窗口
 ├── content.css     # 强制展开样式 + 悬浮窗样式
 ├── popup.html      # 点工具栏图标弹出的设置面板

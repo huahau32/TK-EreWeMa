@@ -24,6 +24,7 @@ Desktop.ini
 *.log
 *.tmp
 *.bak
+*.pem
 
 # ===== 依赖与构建产物（当前插件无需，预留）=====
 node_modules/

@@ -8,27 +8,38 @@
   <div class="wrap">
     <div class="title">TikTok 二维码常驻</div>
 
-    <label class="row">
-      <span class="label">启用扩展</span>
-      <input type="checkbox" id="enabled" checked>
-    </label>
+    <form id="activation">
+      <label for="card">激活卡密</label>
+      <div class="activation-row">
+        <input id="card" type="text" required maxlength="512" autocomplete="off" spellcheck="false">
+        <button id="activate" type="submit" disabled>激活</button>
+      </div>
+      <p id="license-status" role="status">正在检查卡密…</p>
+    </form>
 
-    <label class="row">
-      <span class="label">阻止二维码自动关闭</span>
-      <input type="checkbox" id="forceShow" checked>
-    </label>
+    <section id="settings" hidden>
+      <label class="row">
+        <span class="label">启用扩展</span>
+        <input type="checkbox" id="enabled" checked>
+      </label>
 
-    <label class="row">
-      <span class="label">悬浮置顶显示（跟随滚动）</span>
-      <input type="checkbox" id="float" checked>
-    </label>
+      <label class="row">
+        <span class="label">阻止二维码自动关闭</span>
+        <input type="checkbox" id="forceShow" checked>
+      </label>
 
-    <label class="row">
-      <span class="label">自动弹出二维码（免鼠标）</span>
-      <input type="checkbox" id="autoOpen" checked>
-    </label>
+      <label class="row">
+        <span class="label">悬浮置顶显示（跟随滚动）</span>
+        <input type="checkbox" id="float" checked>
+      </label>
 
-    <div class="tip">在 FastMoss、郑和数据和 Kalodata 商品详情页生效。二维码会自动弹出，右下角的悬浮窗口可拖动。</div>
+      <label class="row">
+        <span class="label">自动弹出二维码（免鼠标）</span>
+        <input type="checkbox" id="autoOpen" checked>
+      </label>
+
+      <div class="tip">在 FastMoss、郑和数据和 Kalodata 商品详情页生效。二维码会自动弹出，右下角的悬浮窗口可拖动。</div>
+    </section>
   </div>
   <script src="popup.js"></script>
 </body>
