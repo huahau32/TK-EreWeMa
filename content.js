@@ -10,13 +10,18 @@
   let floatEl = null;
   let floatImgSrc = null;
   let floatDragListeners = null;
+  let floatDismissed = false;
+  let lastPageUrl = location.href;
   let observer = null;
   let scanTimer = null;
   let pendingScan = null;
   let lastScanAt = 0;
   let kalodataProduct = '';
   let kalodataTrigger = null;
-  let kalodataPopup = null;
+  let keptPopover = null;
+  let jahaRoute = '';
+  let jahaQrRoute = '';
+  let jahaQr = null;
   const forcedNodes = new Map();
 
   const FLOAT_ID = 'fm-qr-keep-float';
@@ -25,6 +30,7 @@
 
   /* ---------- 工具 ---------- */
   const isZhenghePage = () => /zhenghedata\.com/i.test(location.hostname);
+  const isJahaData = /(^|\.)jahadata\.com$/i.test(location.hostname);
   const isKalodataSite = /(^|\.)kalodata\.com$/i.test(location.hostname);
 
   const getQrSrc = (img) => {
@@ -195,6 +201,7 @@
   };
 
   const ensureFloat = (img) => {
+    if (floatDismissed) return;
     if (floatEl) {
       const src = getQrSrc(img);
       if (src && src !== floatImgSrc) {
@@ -220,7 +227,10 @@
     const clone = cloneQr(img);
     if (clone) holder.appendChild(clone);
     floatImgSrc = getQrSrc(img);
-    floatEl.querySelector('.fm-qr-keep-close').addEventListener('click', removeFloat);
+    floatEl.querySelector('.fm-qr-keep-close').addEventListener('click', () => {
+      floatDismissed = true;
+      removeFloat();
+    });
     makeDraggable(floatEl);
   };
 
@@ -369,11 +379,11 @@
     return null;
   };
 
-  const keepKalodataPopupOpen = (node) => {
-    if (node === kalodataPopup) return;
-    kalodataPopup?.removeAttribute('data-fm-qr-kalodata');
-    kalodataPopup = node;
-    kalodataPopup?.setAttribute('data-fm-qr-kalodata', '');
+  const keepQrPopoverOpen = (node) => {
+    if (node === keptPopover) return;
+    keptPopover?.removeAttribute('data-fm-qr-popover');
+    keptPopover = node;
+    keptPopover?.setAttribute('data-fm-qr-popover', '');
   };
 
   const scanKalodata = () => {
@@ -384,7 +394,7 @@
     if (product !== kalodataProduct || trigger !== kalodataTrigger) {
       kalodataProduct = product;
       kalodataTrigger = trigger;
-      keepKalodataPopupOpen(null);
+      keepQrPopoverOpen(null);
       removeFloat();
       resetAutoOpen();
     }
@@ -393,17 +403,45 @@
     // Ant Design 用 aria-describedby 把触发器与弹窗关联，关闭时会移除该属性。
     const popupId = trigger.getAttribute('aria-describedby');
     const tooltip = popupId ? document.getElementById(popupId) : null;
-    const node = tooltip?.closest('.ant-popover') || kalodataPopup;
+    const node = tooltip?.closest('.ant-popover') || keptPopover;
     const canvas = node?.isConnected ? node.querySelector('.ant-qrcode canvas') : null;
     if (!canvas) {
-      keepKalodataPopupOpen(null);
+      keepQrPopoverOpen(null);
       tryAutoOpen(trigger, false);
       return;
     }
 
     resetAutoOpen();
-    if (settings.forceShow) keepKalodataPopupOpen(node);
+    if (settings.forceShow) keepQrPopoverOpen(node);
     if (settings.float) ensureFloat(canvas);
+  };
+
+  const scanJahaData = () => {
+    const detail = /\/product\/search\/detail(?:-old)?\/?$/.test(location.pathname);
+    const id = detail ? new URLSearchParams(location.search).get('id') : '';
+    const route = /^\d{10,}$/.test(id) ? location.pathname + location.search : '';
+    if (route !== jahaRoute) {
+      jahaRoute = route;
+      keepQrPopoverOpen(null);
+      removeFloat();
+      resetAutoOpen();
+    }
+    if (!route) return;
+
+    // 标题旁的 .code 图片只是触发图标。只有弹层内的 #qrcode 才是商品码。
+    const popup = document.querySelector('.code-popover');
+    const qr = popup?.querySelector('#qrcode canvas, #qrcode img[src]');
+    if (qr && (qr !== jahaQr || jahaQrRoute === route)) {
+      jahaQr = qr;
+      jahaQrRoute = route;
+      resetAutoOpen();
+      if (settings.forceShow) keepQrPopoverOpen(popup);
+      if (settings.float) ensureFloat(qr);
+      return;
+    }
+
+    const trigger = document.querySelector('div.code');
+    if (trigger?.getClientRects().length) tryAutoOpen(trigger, false);
   };
 
   /* ---------- 主扫描逻辑 ---------- */
@@ -416,8 +454,17 @@
     const now = Date.now();
     if (now - lastScanAt < 300) return;
     lastScanAt = now;
+    if (lastPageUrl !== location.href) {
+      lastPageUrl = location.href;
+      floatDismissed = false;
+      removeFloat();
+    }
     if (isKalodataSite) {
       scanKalodata();
+      return;
+    }
+    if (isJahaData) {
+      scanJahaData();
       return;
     }
     let found = findQrPopup() || findQrPopupByImage();
@@ -475,7 +522,7 @@
     }
     forcedNodes.clear();
     removeFloat();
-    if (isKalodataSite) keepKalodataPopupOpen(null);
+    keepQrPopoverOpen(null);
     resetAutoOpen();
     lastScanAt = 0;
   };
@@ -516,7 +563,9 @@
     if (area !== 'local') return;
     if (changes.fmQrLicense) void refreshLicense();
     if (changes.fmQrKeep) {
-      settings = Object.assign({}, DEFAULT, changes.fmQrKeep.newValue || {});
+      const next = Object.assign({}, DEFAULT, changes.fmQrKeep.newValue || {});
+      if ((!settings.float && next.float) || (!settings.enabled && next.enabled)) floatDismissed = false;
+      settings = next;
       apply();
     }
   });

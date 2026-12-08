@@ -1,8 +1,8 @@
 # TikTok 二维码常驻（Chrome 插件，支持 FastMoss / 郑和数据 / Kalodata）
 
-当前源码版本 **1.6.0**。[查看已发布的安装包](https://github.com/huahau32/TK-EreWeMa/releases/latest)
+当前源码版本 **1.6.1**。[查看已发布的安装包](https://github.com/huahau32/TK-EreWeMa/releases/latest)
 
-让 **FastMoss（fastmoss.com）**、**郑和数据（zhenghedata.com）**和 **Kalodata（kalodata.com）** 商品详情页的 TikTok 二维码**自动弹出并保持展开**：
+让 **FastMoss（fastmoss.com）**、**郑和数据（jahadata.com / zhenghedata.com）**和 **Kalodata（kalodata.com）** 商品详情页的 TikTok 二维码**自动弹出并保持展开**：
 - 打开商品页**不用碰鼠标**，二维码自动弹出来；
 - 不会因为鼠标移开、页面切换而自动关闭；
 - 并会复制一份到**右下角悬浮窗口**，跟随滚动始终可见，方便随时用手机 TikTok 扫码。
@@ -11,10 +11,10 @@
 
 | 功能 | 说明 |
 | --- | --- |
-| 自动弹出二维码 | 打开商品页后自动触发二维码图标（默认开启）。郑和数据的大弹窗未出现时，悬浮窗会放大标题旁的小二维码。Kalodata 会悬停「View on TikTok」旁的扫码图标。 |
+| 自动弹出二维码 | 打开商品页后自动触发二维码图标（默认开启）。郑和数据新版使用弹层内的商品码。Kalodata 会悬停「View on TikTok」旁的扫码图标。 |
 | 阻止二维码自动关闭 | 二维码弹出后覆盖页面的隐藏样式，让二维码保持可见 |
 | 弹窗被移除后自动重开 | 若页面把弹窗整个删掉（如切换数据），冷却后自动重新触发，二维码再弹出来 |
-| 悬浮置顶显示 | 自动复制一份二维码到右下角悬浮窗，滚动页面也不消失，拖动标题栏可移动，点 ✕ 关闭 |
+| 悬浮置顶显示 | 自动复制一份二维码到右下角悬浮窗，滚动页面也不消失，拖动标题栏可移动，点 ✕ 后在当前页面保持关闭 |
 
 ## 安装步骤（零基础版）
 
@@ -60,4 +60,4 @@ fastmoss-qr-keep/
 - **Kalodata 上没自动弹出**：登录后打开 `/product/detail?id=…` 商品详情页，确认「View on TikTok」旁有扫码图标，然后刷新页面。
 - **页面没自动弹出二维码**：如果页面布局特殊导致识别不到，手动把二维码弹出来一次，悬浮窗会立刻出现并常驻；也可以刷新页面再试。
 - **误触发了其他图标**：自动触发只针对二维码特征的图标；如仍有疑虑可在插件面板关闭「自动弹出二维码」。
-- **不生效**：确认当前页面在 fastmoss.com、zhenghedata.com 或 kalodata.com；安装后刷新一次商品页；确认扩展开关为开启。
+- **不生效**：确认当前页面在 fastmoss.com、jahadata.com、zhenghedata.com 或 kalodata.com；安装后刷新一次商品页；确认扩展开关为开启。
